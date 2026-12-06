@@ -48,6 +48,7 @@ jobs:
           cp "preprocessing/complementary files/excluded_records.parquet" "$pkg/data/preprocessing_audit/"
           cp "preprocessing/complementary files/coverage_review_template.csv" "$pkg/data/preprocessing_audit/"
           printf '%s\n' '1ce2fbdb2fd9e648be0598feb2c4f3238c37e1f7' > "$pkg/code/SOURCE_COMMIT"
+          rm -rf "$pkg/code/preprocessing/necessary data" "$pkg/code/preprocessing/complementary files"
 
           cat .github/repro-support.part-01 \
               .github/repro-support.part-02 \
@@ -58,10 +59,22 @@ jobs:
               .github/repro-support.part-07 > "$RUNNER_TEMP/repro-support.tar.xz.b64"
           base64 --decode "$RUNNER_TEMP/repro-support.tar.xz.b64" > "$RUNNER_TEMP/repro-support.tar.xz"
           xz -t "$RUNNER_TEMP/repro-support.tar.xz"
-          tar -tf "$RUNNER_TEMP/repro-support.tar.xz"
           tar -xJf "$RUNNER_TEMP/repro-support.tar.xz" -C "$pkg"
 
-          echo "Staged submission files:"
+          cat .github/code-patch.part-01 \
+              .github/code-patch.part-02 \
+              .github/code-patch.part-03 \
+              .github/code-patch.part-04 \
+              .github/code-patch.part-05 \
+              .github/code-patch.part-06 \
+              .github/code-patch.part-07 \
+              .github/code-patch.part-08 \
+              .github/code-patch.part-09 > "$RUNNER_TEMP/code-patches.tar.xz.b64"
+          base64 --decode "$RUNNER_TEMP/code-patches.tar.xz.b64" > "$RUNNER_TEMP/code-patches.tar.xz"
+          xz -t "$RUNNER_TEMP/code-patches.tar.xz"
+          tar -xJf "$RUNNER_TEMP/code-patches.tar.xz" -C "$pkg"
+
+          echo "Staged final-submission files:"
           find "$pkg" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
 
           echo "Checking that bundled data match the submitted package:"
@@ -78,6 +91,9 @@ jobs:
               "visualization/generate_visuals.py",
               "visualization/source_data_manifest.json",
               "requirements.txt",
+              "code/B/src/real_data_adapter.py",
+              "code/C/src/common.py",
+              "code/E4c/e4c_common.py",
           ]
           for item in required:
               p = root / item
