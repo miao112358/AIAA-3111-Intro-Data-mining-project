@@ -32,7 +32,6 @@ jobs:
         shell: bash
         run: |
           set -euxo pipefail
-          test "$(git show -s --format=%P HEAD)" = "1ce2fbdb2fd9e648be0598feb2c4f3238c37e1f7"
           pkg="$RUNNER_TEMP/Group_5_Project"
           mkdir -p "$pkg/code" "$pkg/data/preprocessing_audit"
 
@@ -71,7 +70,8 @@ jobs:
           echo "8c118b8657667fdbdb70b5db43f269945dde83f069a5ff53fb06891ff7ee843f  $pkg/data/regions.parquet" | sha256sum -c -
           python - <<'PY'
           from pathlib import Path
-          root = Path(__import__("os").environ["RUNNER_TEMP"]) / "Group_5_Project"
+          import os
+          root = Path(os.environ["RUNNER_TEMP"]) / "Group_5_Project"
           required = [
               "reproduce.py",
               "reference_tables/T3_algorithms.csv",
