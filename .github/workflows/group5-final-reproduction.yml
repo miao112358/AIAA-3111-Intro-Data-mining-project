@@ -32,7 +32,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "1ce2fbdb2fd9e648be0598feb2c4f3238c37e1f7"
+          test "$(git show -s --format=%P HEAD)" = "1ce2fbdb2fd9e648be0598feb2c4f3238c37e1f7"
           pkg="$RUNNER_TEMP/Group_5_Project"
           mkdir -p "$pkg/code" "$pkg/data/preprocessing_audit"
 
