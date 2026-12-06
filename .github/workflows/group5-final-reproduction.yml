@@ -1,0 +1,125 @@
+name: Group 5 final submission reproduction
+
+on:
+  push:
+    branches:
+      - reproduction/group5-final-submission-20261206
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out pinned project snapshot
+        uses: actions/checkout@v4
+
+      - name: Install Arial-compatible fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-croscore fontconfig
+          fc-match Arial
+
+      - name: Set up the documented Python version
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.14.6'
+
+      - name: Rebuild the final submission directory layout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "1ce2fbdb2fd9e648be0598feb2c4f3238c37e1f7"
+          pkg="$RUNNER_TEMP/Group_5_Project"
+          mkdir -p "$pkg/code" "$pkg/data/preprocessing_audit"
+
+          cp -a B "$pkg/code/B"
+          cp -a C "$pkg/code/C"
+          cp -a E4c "$pkg/code/E4c"
+          cp -a preprocessing "$pkg/code/preprocessing"
+
+          cp "preprocessing/necessary data/od_windows.parquet" "$pkg/data/"
+          cp "preprocessing/necessary data/date_coverage.csv" "$pkg/data/"
+          cp "preprocessing/necessary data/regions.parquet" "$pkg/data/"
+          cp "preprocessing/complementary files/quality_monthly.csv" "$pkg/data/preprocessing_audit/"
+          cp "preprocessing/complementary files/quality_flags.csv" "$pkg/data/preprocessing_audit/"
+          cp "preprocessing/complementary files/excluded_records.parquet" "$pkg/data/preprocessing_audit/"
+          cp "preprocessing/complementary files/coverage_review_template.csv" "$pkg/data/preprocessing_audit/"
+          printf '%s\n' '1ce2fbdb2fd9e648be0598feb2c4f3238c37e1f7' > "$pkg/code/SOURCE_COMMIT"
+
+          cat .github/repro-support.part-01 \
+              .github/repro-support.part-02 \
+              .github/repro-support.part-03 \
+              .github/repro-support.part-04 \
+              .github/repro-support.part-05 \
+              .github/repro-support.part-06 \
+              .github/repro-support.part-07 \
+            | base64 --decode | tar -xJf - -C "$pkg"
+
+          echo "Checking that bundled data match the submitted package:"
+          echo "bbc98d85f83f5e4d4bf84fe6ebd0b9ef14ab468952fcebb22472ca5195e68d49  $pkg/data/od_windows.parquet" | sha256sum -c -
+          echo "7cde0e1ec0007d719082578fe0b6f8109a54988b2f04d9d8b9e1a28e4d08340d  $pkg/data/date_coverage.csv" | sha256sum -c -
+          echo "8c118b8657667fdbdb70b5db43f269945dde83f069a5ff53fb06891ff7ee843f  $pkg/data/regions.parquet" | sha256sum -c -
+          test -s "$pkg/reproduce.py"
+          test -s "$pkg/reference_tables/T3_algorithms.csv"
+          test -s "$pkg/visualization/generate_visuals.py"
+
+      - name: Install the submitted requirements
+        shell: bash
+        run: |
+          set -euo pipefail
+          python --version
+          python -m pip install --upgrade pip
+          python -m pip install -r "$RUNNER_TEMP/Group_5_Project/requirements.txt"
+
+      - name: Verify exact package versions and font
+        run: |
+          python - <<'PY'
+          import sys, pandas, mlxtend, pyarrow
+          assert sys.version_info[:3] == (3, 14, 6), sys.version
+          assert pandas.__version__ == "3.1.1", pandas.__version__
+          assert mlxtend.__version__ == "0.25.0", mlxtend.__version__
+          assert pyarrow.__version__ == "26.0.0", pyarrow.__version__
+          print("Python:", sys.version)
+          print("pandas:", pandas.__version__)
+          print("mlxtend:", mlxtend.__version__)
+          print("PyArrow:", pyarrow.__version__)
+          PY
+          fc-match Arial
+
+      - name: Run the complete reproduction and ten-table comparison
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg="$RUNNER_TEMP/Group_5_Project"
+          python "$pkg/reproduce.py" --output "$RUNNER_TEMP/group5-run" 2>&1 | tee "$RUNNER_TEMP/reproduction.log"
+
+      - name: Run the documented test suites
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/Group_5_Project"
+          python code/preprocessing/citibike_preprocess.py self-test
+          PYTHONPATH=code/B/src python -m unittest discover -s code/B/tests -v
+          PYTHONPATH=code/C/src python -m unittest discover -s code/C/tests -v
+          python -m unittest discover -s code/E4c/tests -v
+
+      - name: Upload reproduction outputs and validation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: group5-final-reproduction
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/reproduction.log
+            ${{ runner.temp }}/group5-run/visuals/validation.json
+            ${{ runner.temp }}/group5-run/visuals/tables/
+            ${{ runner.temp }}/group5-run/code/B/results/
+            ${{ runner.temp }}/group5-run/code/C/results/
+            ${{ runner.temp }}/group5-run/code/E4c/1.csv
+            ${{ runner.temp }}/group5-run/code/E4c/3.csv
+            ${{ runner.temp }}/group5-run/code/E4c/4.csv
+            ${{ runner.temp }}/group5-run/code/E4c/statistics.json
