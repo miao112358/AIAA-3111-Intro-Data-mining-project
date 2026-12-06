@@ -109,7 +109,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r "$RUNNER_TEMP/Group_5_Project/requirements.txt"
 
-      - name: Verify exact package versions and font
+      - name: Verify exact package versions
         run: |
           python - <<'PY'
           import sys, pandas, mlxtend, pyarrow
@@ -122,13 +122,43 @@ jobs:
           print("mlxtend:", mlxtend.__version__)
           print("PyArrow:", pyarrow.__version__)
           PY
-          fc-match Arial
+
+      - name: Register the metric-compatible Arial substitute for Matplotlib
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/python-site"
+          cat > "$RUNNER_TEMP/python-site/sitecustomize.py" <<'PY'
+          from pathlib import Path
+          import subprocess
+          import matplotlib.font_manager as fm
+
+          arimo = Path(subprocess.check_output(
+              ["fc-match", "-f", "%{file}", "Arial"], text=True
+          ).strip())
+          if not arimo.is_file():
+              raise RuntimeError(f"Arial-compatible font not found: {arimo}")
+
+          original_findfont = fm.FontManager.findfont
+
+          def findfont_with_arial_alias(self, prop, *args, **kwargs):
+              families = [prop] if isinstance(prop, str) else (
+                  prop.get_family() if hasattr(prop, "get_family") else []
+              )
+              if any(str(family).lower() == "arial" for family in families):
+                  return str(arimo)
+              return original_findfont(self, prop, *args, **kwargs)
+
+          fm.FontManager.findfont = findfont_with_arial_alias
+          print(f"Matplotlib Arial alias uses metrically compatible font: {arimo}")
+          PY
 
       - name: Run the complete reproduction and ten-table comparison
         shell: bash
         run: |
           set -euo pipefail
           pkg="$RUNNER_TEMP/Group_5_Project"
+          export PYTHONPATH="$RUNNER_TEMP/python-site${PYTHONPATH:+:$PYTHONPATH}"
           python "$pkg/reproduce.py" --output "$RUNNER_TEMP/group5-run" 2>&1 | tee "$RUNNER_TEMP/reproduction.log"
 
       - name: Run the documented test suites
