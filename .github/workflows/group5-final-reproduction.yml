@@ -31,7 +31,7 @@ jobs:
       - name: Rebuild the final submission directory layout
         shell: bash
         run: |
-          set -euo pipefail
+          set -euxo pipefail
           test "$(git show -s --format=%P HEAD)" = "1ce2fbdb2fd9e648be0598feb2c4f3238c37e1f7"
           pkg="$RUNNER_TEMP/Group_5_Project"
           mkdir -p "$pkg/code" "$pkg/data/preprocessing_audit"
@@ -56,16 +56,34 @@ jobs:
               .github/repro-support.part-04 \
               .github/repro-support.part-05 \
               .github/repro-support.part-06 \
-              .github/repro-support.part-07 \
-            | base64 --decode | tar -xJf - -C "$pkg"
+              .github/repro-support.part-07 > "$RUNNER_TEMP/repro-support.tar.xz.b64"
+          base64 --decode "$RUNNER_TEMP/repro-support.tar.xz.b64" > "$RUNNER_TEMP/repro-support.tar.xz"
+          xz -t "$RUNNER_TEMP/repro-support.tar.xz"
+          tar -tf "$RUNNER_TEMP/repro-support.tar.xz"
+          tar -xJf "$RUNNER_TEMP/repro-support.tar.xz" -C "$pkg"
+
+          echo "Staged submission files:"
+          find "$pkg" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
 
           echo "Checking that bundled data match the submitted package:"
           echo "bbc98d85f83f5e4d4bf84fe6ebd0b9ef14ab468952fcebb22472ca5195e68d49  $pkg/data/od_windows.parquet" | sha256sum -c -
           echo "7cde0e1ec0007d719082578fe0b6f8109a54988b2f04d9d8b9e1a28e4d08340d  $pkg/data/date_coverage.csv" | sha256sum -c -
           echo "8c118b8657667fdbdb70b5db43f269945dde83f069a5ff53fb06891ff7ee843f  $pkg/data/regions.parquet" | sha256sum -c -
-          test -s "$pkg/reproduce.py"
-          test -s "$pkg/reference_tables/T3_algorithms.csv"
-          test -s "$pkg/visualization/generate_visuals.py"
+          python - <<'PY'
+          from pathlib import Path
+          root = Path(__import__("os").environ["RUNNER_TEMP"]) / "Group_5_Project"
+          required = [
+              "reproduce.py",
+              "reference_tables/T3_algorithms.csv",
+              "visualization/generate_visuals.py",
+              "visualization/source_data_manifest.json",
+              "requirements.txt",
+          ]
+          for item in required:
+              p = root / item
+              print(item, "OK" if p.is_file() and p.stat().st_size else "MISSING")
+              assert p.is_file() and p.stat().st_size, item
+          PY
 
       - name: Install the submitted requirements
         shell: bash
