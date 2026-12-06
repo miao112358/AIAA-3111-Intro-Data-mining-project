@@ -153,6 +153,21 @@ jobs:
           print(f"Matplotlib Arial alias uses metrically compatible font: {arimo}")
           PY
 
+          # The report generator requires a strict font lookup. On Ubuntu, use
+          # Arimo (the metrically compatible Croscore Arial substitute) directly
+          # in this temporary runner copy; do not modify the submitted source.
+          python - <<'PY'
+          from pathlib import Path
+          import os
+          p = Path(os.environ["RUNNER_TEMP"]) / "Group_5_Project/visualization/generate_visuals.py"
+          source = p.read_text()
+          old = 'LIGHT, BORDER, FONT, CM = "#F3F6EF", "#D6DED0", "Arial", 1/2.54'
+          new = 'LIGHT, BORDER, FONT, CM = "#F3F6EF", "#D6DED0", "Arimo", 1/2.54'
+          assert old in source, "Expected report font declaration not found"
+          p.write_text(source.replace(old, new, 1))
+          print("Temporary reproduction copy uses Arimo as the Arial-compatible font.")
+          PY
+
       - name: Run the complete reproduction and ten-table comparison
         shell: bash
         run: |
